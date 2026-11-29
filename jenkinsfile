@@ -1,0 +1,31 @@
+pipeline {
+    agent any
+
+    environment {
+        VERCEL_TOKEN = credentials('vercel-token')
+        CI = 'true'
+    }
+
+    stages {
+        stage('Install') {
+            steps {
+                bat 'npm ci'
+            }
+        }
+        stage('Test') {
+            steps {
+                bat 'npm test -- --watchAll=false'
+            }
+        }
+        stage('Build') {
+            steps {
+                bat 'npm run build'
+            }
+        }
+        stage('Deploy') {
+            steps {
+                bat 'npx vercel --prod --yes --token=%VERCEL_TOKEN%'
+            }
+        }
+    }
+}
