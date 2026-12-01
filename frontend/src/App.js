@@ -1,18 +1,15 @@
 import React from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import './Home.css';
 
 function Home() {
     const navigate = useNavigate();
 
     const handleLogout = () => {
-      
         navigate('/');
     };
 
     return (
         <div className="home-stage">
-            
             <span className="h-orb h-orb-pink"></span>
             <span className="h-orb h-orb-blue"></span>
             <span className="h-orb h-orb-white"></span>

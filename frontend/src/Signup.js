@@ -2,7 +2,6 @@ import React, { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import axios from 'axios';
 import Validation from './SignupValidation';
-import './Signup.css';
 
 function Signup() {
     const [values, setValues] = useState({
