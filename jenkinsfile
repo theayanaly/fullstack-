@@ -1,31 +1,87 @@
 pipeline {
     agent any
 
+    triggers {
+        githubPush()
+    }
+
     environment {
-        VERCEL_TOKEN = credentials('vercel-token')
-        CI = 'true'
+        DOCKERHUB_USER = 'theayanaly'
+        FRONTEND_IMAGE = "${DOCKERHUB_USER}/frontend"
+        BACKEND_IMAGE  = "${DOCKERHUB_USER}/backend"
+        IMAGE_TAG      = "${BUILD_NUMBER}"
     }
 
     stages {
-        stage('Install') {
+        stage('1. Checkout Code') {
             steps {
-                bat 'npm ci'
+                checkout scm
             }
         }
-        stage('Test') {
-            steps {
-                bat 'npm test -- --watchAll=false'
+
+        stage('2. Build Images') {
+            parallel {
+                stage('Build Frontend Image') {
+                    steps {
+                        sh """
+                            docker build -f frontend.Dockerfile \
+                              -t ${FRONTEND_IMAGE}:${IMAGE_TAG} \
+                              -t ${FRONTEND_IMAGE}:latest .
+                        """
+                    }
+                }
+                stage('Build Backend Image') {
+                    steps {
+                        sh """
+                            docker build -f backend.Dockerfile \
+                              -t ${BACKEND_IMAGE}:${IMAGE_TAG} \
+                              -t ${BACKEND_IMAGE}:latest .
+                        """
+                    }
+                }
             }
         }
-        stage('Build') {
+
+        stage('3. Push Images to Docker Hub') {
             steps {
-                bat 'npm run build'
+                withCredentials([usernamePassword(
+                    credentialsId: '3tier',
+                    usernameVariable: 'DH_USER',
+                    passwordVariable: 'DH_PASS'
+                )]) {
+                    sh 'echo "$DH_PASS" | docker login -u "$DH_USER" --password-stdin'
+
+                    sh """
+                        docker push ${FRONTEND_IMAGE}:${IMAGE_TAG}
+                        docker push ${FRONTEND_IMAGE}:latest
+
+                        docker push ${BACKEND_IMAGE}:${IMAGE_TAG}
+                        docker push ${BACKEND_IMAGE}:latest
+                    """
+                }
             }
         }
-        stage('Deploy') {
+
+        stage('4. Deploy via Docker Compose') {
             steps {
-                bat 'npx vercel --prod --yes --token=%VERCEL_TOKEN%'
+                sh """
+                    export IMAGE_TAG=${IMAGE_TAG}
+                    docker compose up -d
+                """
             }
+        }
+    }
+
+    post {
+        success {
+            echo "Images (${FRONTEND_IMAGE}:${IMAGE_TAG} aur ${BACKEND_IMAGE}:${IMAGE_TAG}) Docker Hub par push ho gayi hain!"
+        }
+        failure {
+            echo 'Pipeline fail ho gayi. Logs check karein.'
+        }
+        always {
+            sh 'docker logout || true'
+            sh 'docker image prune -f'
         }
     }
 }
